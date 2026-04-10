@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>考研学习管理系统 (云端版)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --panel-soft: #fafcff;
+      --line: #dbe3ef;
+      --text: #1f2937;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-deep: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --warning: #d97706;
+      --warning-soft: #fff7ed;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+      --radius: 18px;
+      --radius-sm: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, #f8fbff 0%, var(--bg) 100%);
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+    }
+
+    .app {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px 18px 36px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.2;
+      letter-spacing: 0.2px;
+    }
+
+    .title-wrap p {
+      margin: 8px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .nav {
+      display: flex;
+      gap: 10px;
+      padding: 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.78);
+      border: 1px solid #e6edf7;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .nav-btn.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+    }
+
+    .nav-btn:hover:not(.active) {
+      background: #eef4ff;
+      color: var(--primary);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 18px 16px;
+      min-height: 110px;
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 10px;
+    }
+
+    .stat-desc {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .subject-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .subject-chip {
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      color: var(--text);
+    }
+
+    .panel {
+      display: none;
+      animation: fadeIn 0.22s ease;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(420px, 460px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 20px 10px;
+    }
+
+    .card-header h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .card-header p {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .card-body {
+      padding: 0 20px 20px;
+      min-width: 0;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      border: 1px solid #d6deea;
+      border-radius: 14px;
+      background: #fff;
+      color: var(--text);
+      padding: 11px 13px;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: rgba(37, 99, 235, 0.75);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.10);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      font-weight: 700;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-deep);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: #edf4ff;
+      color: var(--primary);
+    }
+
+    .btn-secondary:hover {
+      background: #dce9ff;
+    }
+
+    .list-stack {
+      display: grid;
+      gap: 16px;
+    }
+
+    .date-selector-card {
+      padding: 16px 16px 14px;
+      border-bottom: 1px solid transparent;
+    }
+
+    .date-selector-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .date-selector-head strong {
+      font-size: 15px;
+    }
+
+    .date-selector-head span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .date-strip {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: thin;
+    }
+
+    .date-strip::-webkit-scrollbar {
+      height: 8px;
+    }
+
+    .date-strip::-webkit-scrollbar-thumb {
+      background: #dbe3ef;
+      border-radius: 999px;
+    }
+
+    .date-chip-btn {
+      border: 1px solid #d9e2ef;
+      background: #fff;
+      color: var(--text);
+      border-radius: 14px;
+      padding: 10px 12px;
+      min-width: 92px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      flex: 0 0 auto;
+    }
+
+    .date-chip-btn .m {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .date-chip-btn .d {
+      display: block;
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .date-chip-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      box-shadow: 0 10px 22px rgba(37, 99, 235, 0.22);
+    }
+
+    .date-chip-btn.active .m {
+      color: rgba(255,255,255,0.85);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 14px;
+    }
+
+    .toolbar .form-group {
+      min-width: 160px;
+      flex: 1;
+    }
+
+    .list-wrap {
+      display: grid;
+      gap: 14px;
+    }
+
+    .block-item {
+      background: #fff;
+      border: 1px solid #dfe7f3;
+      border-top: 4px solid var(--primary);
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+      padding: 16px 18px;
+    }
+
+    .block-item.completed {
+      border-top-color: var(--success);
+      background: linear-gradient(180deg, #ffffff 0%, #f7fff9 100%);
+    }
+
+    .block-item.record {
+      border-top-color: #60a5fa;
+    }
+
+    .item-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e7edf6;
+      margin-bottom: 12px;
+    }
+
+    .item-head-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .item-title {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+
+    .item-date {
+      font-size: 14px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: 0.2px;
+    }
+
+    .badge.subject {
+      background: #eef4ff;
+      color: var(--primary);
+      border-color: #dbe7ff;
+    }
+
+    .badge.type {
+      background: #f4f4f5;
+      color: #3f3f46;
+      border-color: #e4e4e7;
+    }
+
+    .badge.high {
+      background: #fff1f2;
+      color: #be123c;
+      border-color: #fecdd3;
+    }
+
+    .badge.medium {
+      background: #fff7ed;
+      color: #c2410c;
+      border-color: #fed7aa;
+    }
+
+    .badge.low {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+    }
+
+    .badge.done {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: #bbf7d0;
+    }
+
+    .badge.pending {
+      background: #f8fafc;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+
+    .badge.partial {
+      background: #fff7ed;
+      color: #c2410c;
+      border-color: #fed7aa;
+    }
+
+    .kv-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .kv-row {
+      display: grid;
+      grid-template-columns: 84px minmax(0, 1fr);
+      gap: 8px;
+      align-items: start;
+      line-height: 1.75;
+      font-size: 15px;
+    }
+
+    .kv-row .k {
+      color: #475569;
+      font-weight: 800;
+    }
+
+    .kv-row .v {
+      color: #334155;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .kv-row .v.danger-text {
+      color: #ef4444;
+      font-weight: 700;
+    }
+
+    .item-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .mini-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.18s ease;
+      background: #f3f6fb;
+      color: var(--text);
+    }
+
+    .mini-btn:hover {
+      background: #e7eef8;
+      color: var(--primary);
+    }
+
+    .mini-btn.success {
+      background: #eafaf0;
+      color: var(--success);
+    }
+
+    .mini-btn.success:hover {
+      background: #daf4e3;
+    }
+
+    .mini-btn.warn {
+      background: #fef2f2;
+      color: var(--danger);
+    }
+
+    .mini-btn.warn:hover {
+      background: #fee2e2;
+    }
+
+    .empty-state {
+      border: 1px dashed #cbd5e1;
+      border-radius: 16px;
+      text-align: center;
+      padding: 32px 18px;
+      color: var(--muted);
+      background: linear-gradient(180deg, #fcfdff 0%, #f8fbff 100%);
+    }
+
+    .empty-state strong {
+      display: block;
+      font-size: 18px;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .footer-note {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 22px;
+    }
+
+    @media (max-width: 1180px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app {
+        padding: 16px 12px 28px;
+      }
+
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .nav {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .nav-btn {
+        flex: 1;
+      }
+
+      .two-col,
+      .toolbar {
+        grid-template-columns: 1fr;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: 1fr;
+      }
+
+      .kv-row {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+
+      .item-actions {
+        justify-content: stretch;
+      }
+
+      .item-actions .mini-btn {
+        flex: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="title-wrap">
+        <h1>考研学习管理系统 (云同步版)</h1>
+        <p>数据已接入 Supabase 云端数据库，随时随地登录查看进度不丢失。</p>
+      </div>
+      <nav class="nav" aria-label="页面导航">
+        <button class="nav-btn active" data-panel="plansPanel">学习计划</button>
+        <button class="nav-btn" data-panel="recordsPanel">学习记录</button>
+      </nav>
+    </header>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">今日学习总时长</div>
+        <div class="stat-value" id="todayStudyTime">0 小时</div>
+        <div class="stat-desc">根据学习记录自动统计</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">本周学习总时长</div>
+        <div class="stat-value" id="weekStudyTime">0 小时</div>
+        <div class="stat-desc">按自然周累计</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已完成计划数量</div>
+        <div class="stat-value" id="completedPlanCount">0</div>
+        <div class="stat-desc">已完成 / 总计划：<span id="planRatio">0 / 0</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">各科累计学习时长</div>
+        <div class="subject-summary" id="subjectSummary"></div>
+        <div class="stat-desc">按学习记录实时累计</div>
+      </div>
+    </section>
+
+    <section class="panel active" id="plansPanel">
+      <div class="main-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="planFormTitle">新增学习计划</h2>
+              <p>制定每日、每周或阶段性任务，保存至云端。</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <form id="planForm" class="form-grid">
+              <input type="hidden" id="planId" />
+
+              <div class="two-col">
+                <div class="form-group">
+                  <label for="planSubject">科目</label>
+                  <select id="planSubject" required>
+                    <option value="">请选择科目</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="planType">任务类型</label>
+                  <select id="planType" required>
+                    <option value="">请选择任务类型</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="planTitle">任务名称</label>
+                <input id="planTitle" type="text" maxlength="80" placeholder="例如：完成第三章的听课与配套练习" required />
+              </div>
+
+              <div class="two-col">
+                <div class="form-group">
+                  <label for="planStartDate">开始日期</label>
+                  <input id="planStartDate" type="date" required />
+                </div>
+                <div class="form-group">
+                  <label for="planEndDate">截止日期</label>
+                  <input id="planEndDate" type="date" required />
+                </div>
+              </div>
+
+              <div class="two-col">
+                <div class="form-group">
+                  <label for="planPriority">优先级</label>
+                  <select id="planPriority" required>
+                    <option value="">请选择优先级</option>
+                    <option value="高">高</option>
+                    <option value="中">中</option>
+                    <option value="低">低</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="planStatus">完成状态</label>
+                  <select id="planStatus" required>
+                    <option value="未完成">未完成</option>
+                    <option value="已完成">已完成</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="planRemark">备注</label>
+                <textarea id="planRemark" maxlength="300" placeholder="可填写配套资料、目标、提醒事项、阶段要求等"></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary" id="savePlanBtn">保存计划</button>
+                <button type="button" class="btn btn-secondary" id="resetPlanBtn">重置表单</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="list-stack">
+          <div class="card date-selector-card">
+            <div class="date-selector-head">
+              <strong>计划日期选择</strong>
+              <span id="planSelectedDateLabel">当前日期：--</span>
+            </div>
+            <div class="date-strip" id="planDateStrip"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>计划列表</h2>
+                <p>先选择日期，再按科目、状态筛选，并按截止日期排序查看。</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="toolbar">
+                <div class="form-group">
+                  <label for="planFilterSubject">科目筛选</label>
+                  <select id="planFilterSubject">
+                    <option value="全部">全部</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="planFilterStatus">状态筛选</label>
+                  <select id="planFilterStatus">
+                    <option value="全部">全部</option>
+                    <option value="未完成">未完成</option>
+                    <option value="已完成">已完成</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="planSortMode">日期排序</label>
+                  <select id="planSortMode">
+                    <option value="asc">截止日期升序</option>
+                    <option value="desc">截止日期降序</option>
+                  </select>
+                </div>
+              </div>
+              <div class="list-wrap" id="plansList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="recordsPanel">
+      <div class="main-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="recordFormTitle">新增学习记录</h2>
+              <p>记录每日实际完成情况并同步至云端。</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <form id="recordForm" class="form-grid">
+              <input type="hidden" id="recordId" />
+
+              <div class="two-col">
+                <div class="form-group">
+                  <label for="recordDate">日期</label>
+                  <input id="recordDate" type="date" required />
+                </div>
+                <div class="form-group">
+                  <label for="recordSubject">科目</label>
+                  <select id="recordSubject" required>
+                    <option value="">请选择科目</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="recordContent">学习内容</label>
+                <textarea id="recordContent" maxlength="300" placeholder="例如：听完基础班第三章，并完成课后 10 题" required></textarea>
+              </div>
+
+              <div class="two-col">
+                <div class="form-group">
+                  <label for="recordDuration">学习时长（小时）</label>
+                  <input id="recordDuration" type="number" min="0.1" max="24" step="0.1" placeholder="例如：2.0" required />
+                </div>
+                <div class="form-group">
+                  <label for="recordCompletion">完成情况</label>
+                  <select id="recordCompletion" required>
+                    <option value="">请选择完成情况</option>
+                    <option>已完成</option>
+                    <option>部分完成</option>
+                    <option>未完成</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="recordProblem">问题总结</label>
+                <textarea id="recordProblem" maxlength="300" placeholder="例如：绝对值三角不等式应用仍不熟练"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="recordTomorrow">明日计划</label>
+                <textarea id="recordTomorrow" maxlength="300" placeholder="例如：复习绝对值错题，开始整式章节"></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary" id="saveRecordBtn">保存记录</button>
+                <button type="button" class="btn btn-secondary" id="resetRecordBtn">重置表单</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="list-stack">
+          <div class="card date-selector-card">
+            <div class="date-selector-head">
+              <strong>完成记录日期选择</strong>
+              <span id="recordSelectedDateLabel">当前日期：--</span>
+            </div>
+            <div class="date-strip" id="recordDateStrip"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>任务完成列表</h2>
+                <p>点击日期后，再显示该日的学习记录，并支持按科目与日期顺序筛选。</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="toolbar">
+                <div class="form-group">
+                  <label for="recordFilterSubject">科目筛选</label>
+                  <select id="recordFilterSubject">
+                    <option value="全部">全部</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="recordSortMode">日期排序</label>
+                  <select id="recordSortMode">
+                    <option value="desc">日期降序</option>
+                    <option value="asc">日期升序</option>
+                  </select>
+                </div>
+              </div>
+              <div class="list-wrap" id="recordsList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-note">当前版本已连接 Supabase 云端数据库，数据不再丢失。</div>
+  </div>
+
+  <script>
+    (async function () {
+      // 已经直接帮你把 URL 和 Key 填好了！
+      const SUPABASE_URL = 'https://zjjpytolcihswzkfsgma.supabase.co';
+      const SUPABASE_KEY = 'sb_publishable_gbGWKOlkjujhal-W3Kec1g_bT9jbeAB';
+      
+      const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+      const SUBJECTS = ['管综数学', '逻辑', '英语二与写作'];
+      const PLAN_TYPES = ['周计划', '听课', '做题', '复盘', '背单词', '写作文', '模考', '总结', '其他'];
+      
+      const IMPORTED_PLAN_TEMPLATES = [
+        { subject: '管综数学', title: '第1周｜方程与不等式', type: '周计划', startDate: '2026-04-15', endDate: '2026-04-21', priority: '高', remark: '阶段一：代数强化与形式逻辑突破。', status: '未完成' },
+        { subject: '逻辑', title: '第1周｜复言命题进阶', type: '周计划', startDate: '2026-04-15', endDate: '2026-04-21', priority: '高', remark: '第一章：复言命题（续）。', status: '未完成' }
+      ];
+      
+      const DATE_RANGE = { start: '2026-04-10', end: '2026-06-20' };
+
+      const state = {
+        plans: [],
+        records: [],
+        selectedPlanDate: '',
+        selectedRecordDate: ''
+      };
+
+      const els = {
+        navBtns: document.querySelectorAll('.nav-btn'),
+        panels: document.querySelectorAll('.panel'),
+        todayStudyTime: document.getElementById('todayStudyTime'),
+        weekStudyTime: document.getElementById('weekStudyTime'),
+        completedPlanCount: document.getElementById('completedPlanCount'),
+        planRatio: document.getElementById('planRatio'),
+        subjectSummary: document.getElementById('subjectSummary'),
+        planForm: document.getElementById('planForm'),
+        planFormTitle: document.getElementById('planFormTitle'),
+        planId: document.getElementById('planId'),
+        planSubject: document.getElementById('planSubject'),
+        planTitle: document.getElementById('planTitle'),
+        planType: document.getElementById('planType'),
+        planStartDate: document.getElementById('planStartDate'),
+        planEndDate: document.getElementById('planEndDate'),
+        planPriority: document.getElementById('planPriority'),
+        planRemark: document.getElementById('planRemark'),
+        planStatus: document.getElementById('planStatus'),
+        savePlanBtn: document.getElementById('savePlanBtn'),
+        resetPlanBtn: document.getElementById('resetPlanBtn'),
+        planDateStrip: document.getElementById('planDateStrip'),
+        planSelectedDateLabel: document.getElementById('planSelectedDateLabel'),
+        planFilterSubject: document.getElementById('planFilterSubject'),
+        planFilterStatus: document.getElementById('planFilterStatus'),
+        planSortMode: document.getElementById('planSortMode'),
+        plansList: document.getElementById('plansList'),
+        recordForm: document.getElementById('recordForm'),
+        recordFormTitle: document.getElementById('recordFormTitle'),
+        recordId: document.getElementById('recordId'),
+        recordDate: document.getElementById('recordDate'),
+        recordSubject: document.getElementById('recordSubject'),
+        recordContent: document.getElementById('recordContent'),
+        recordDuration: document.getElementById('recordDuration'),
+        recordCompletion: document.getElementById('recordCompletion'),
+        recordProblem: document.getElementById('recordProblem'),
+        recordTomorrow: document.getElementById('recordTomorrow'),
+        saveRecordBtn: document.getElementById('saveRecordBtn'),
+        resetRecordBtn: document.getElementById('resetRecordBtn'),
+        recordDateStrip: document.getElementById('recordDateStrip'),
+        recordSelectedDateLabel: document.getElementById('recordSelectedDateLabel'),
+        recordFilterSubject: document.getElementById('recordFilterSubject'),
+        recordSortMode: document.getElementById('recordSortMode'),
+        recordsList: document.getElementById('recordsList')
+      };
+
+      function formatDate(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseDate(dateStr) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function escapeHTML(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function getTodayStr() {
+        return formatDate(new Date());
+      }
+
+      function formatHours(hours) {
+        return `${Math.round((Number(hours) || 0) * 10) / 10} 小时`;
+      }
+
+      function formatDurationLabel(hours) {
+        const h = Number(hours) || 0;
+        return `${Math.round(h * 60)} 分钟 (${h.toFixed(1)} 小时)`;
+      }
+
+      function getStartOfWeek(date) {
+        const d = new Date(date);
+        const day = d.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        d.setDate(d.getDate() + diff);
+        d.setHours(0, 0, 0, 0);
+        return d;
+      }
+
+      function getEndOfWeek(date) {
+        const start = getStartOfWeek(date);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        end.setHours(23, 59, 59, 999);
+        return end;
+      }
+
+      function buildDateRange(startStr, endStr) {
+        const result = [];
+        let current = parseDate(startStr);
+        const end = parseDate(endStr);
+        while (current <= end) {
+          result.push(formatDate(current));
+          current.setDate(current.getDate() + 1);
+        }
+        return result;
+      }
+
+      const dateOptions = buildDateRange(DATE_RANGE.start, DATE_RANGE.end);
+
+      function formatDateShortLabel(dateStr) {
+        const date = parseDate(dateStr);
+        return `${date.getMonth() + 1}/${date.getDate()}`;
+      }
+
+      function formatWeekday(dateStr) {
+        const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+        return weekdays[parseDate(dateStr).getDay()];
+      }
+
+      function getInitialSelectedDate() {
+        const today = getTodayStr();
+        return dateOptions.includes(today) ? today : dateOptions[0];
+      }
+
+      async function loadStateFromCloud() {
+        const { data: plansData, error: plansErr } = await supabase.from('plans').select('*');
+        const { data: recordsData, error: recordsErr } = await supabase.from('records').select('*');
+
+        if (plansErr || recordsErr) {
+          console.error('加载数据失败', plansErr, recordsErr);
+          alert('未能连接到云端数据库，请检查：\n1. 表格 plans 和 records 是否在后台创建成功\n2. 是否关闭了表格的 RLS 限制');
+          return;
+        }
+
+        state.plans = plansData || [];
+        state.records = recordsData || [];
+
+        if (state.plans.length === 0 && !localStorage.getItem('kaoyan_cloud_seeded')) {
+          const seedPlans = IMPORTED_PLAN_TEMPLATES.map((item, index) => ({
+            ...item,
+            id: uid('plan'),
+            createdAt: Date.now() + index
+          }));
+          await supabase.from('plans').insert(seedPlans);
+          state.plans = seedPlans;
+          localStorage.setItem('kaoyan_cloud_seeded', '1');
+        }
+
+        state.selectedPlanDate = getInitialSelectedDate();
+        state.selectedRecordDate = getInitialSelectedDate();
+      }
+
+      function populateStaticOptions() {
+        const subjectOptions = SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('');
+        const typeOptions = PLAN_TYPES.map(t => `<option value="${t}">${t}</option>`).join('');
+
+        els.planSubject.innerHTML = '<option value="">请选择科目</option>' + subjectOptions;
+        els.recordSubject.innerHTML = '<option value="">请选择科目</option>' + subjectOptions;
+        els.planFilterSubject.innerHTML = '<option value="全部">全部</option>' + subjectOptions;
+        els.recordFilterSubject.innerHTML = '<option value="全部">全部</option>' + subjectOptions;
+        els.planType.innerHTML = '<option value="">请选择任务类型</option>' + typeOptions;
+      }
+
+      function renderDateStrip(container, activeDate, type) {
+        container.innerHTML = dateOptions.map(date => `
+          <button class="date-chip-btn ${activeDate === date ? 'active' : ''}" data-date-type="${type}" data-date-value="${date}">
+            <span class="m">${escapeHTML(formatDateShortLabel(date))}</span>
+            <span class="d">${escapeHTML(formatWeekday(date))}</span>
+          </button>
+        `).join('');
+      }
+
+      function updateSelectedDateLabels() {
+        els.planSelectedDateLabel.textContent = `当前日期：${state.selectedPlanDate}`;
+        els.recordSelectedDateLabel.textContent = `当前日期：${state.selectedRecordDate}`;
+      }
+
+      function validatePlanForm(data) {
+        if (!data.subject || !data.title || !data.type || !data.startDate || !data.endDate || !data.priority || !data.status) {
+          alert('请完整填写学习计划中的必填项。'); return false;
+        }
+        if (data.title.trim().length === 0) { alert('任务名称不能为空。'); return false; }
+        if (data.startDate > data.endDate) { alert('截止日期不能早于开始日期。'); return false; }
+        return true;
+      }
+
+      function validateRecordForm(data) {
+        if (!data.date || !data.subject || !data.content || !data.completion || data.duration === '') {
+          alert('请完整填写学习记录中的必填项。'); return false;
+        }
+        const durationNum = Number(data.duration);
+        if (!Number.isFinite(durationNum) || durationNum <= 0) {
+          alert('学习时长必须是大于 0 的数字。'); return false;
+        }
+        return true;
+      }
+
+      function collectPlanFormData() {
+        const old = state.plans.find(item => item.id === els.planId.value);
+        return {
+          id: els.planId.value || uid('plan'),
+          subject: els.planSubject.value,
+          title: els.planTitle.value.trim(),
+          type: els.planType.value,
+          startDate: els.planStartDate.value,
+          endDate: els.planEndDate.value,
+          priority: els.planPriority.value,
+          remark: els.planRemark.value.trim(),
+          status: els.planStatus.value,
+          createdAt: old ? old.createdAt : Date.now()
+        };
+      }
+
+      function collectRecordFormData() {
+        const old = state.records.find(item => item.id === els.recordId.value);
+        return {
+          id: els.recordId.value || uid('record'),
+          date: els.recordDate.value,
+          subject: els.recordSubject.value,
+          content: els.recordContent.value.trim(),
+          duration: Number(els.recordDuration.value),
+          completion: els.recordCompletion.value,
+          problem: els.recordProblem.value.trim(),
+          tomorrow: els.recordTomorrow.value.trim(),
+          createdAt: old ? old.createdAt : Date.now()
+        };
+      }
+
+      function resetPlanForm() {
+        els.planForm.reset();
+        els.planId.value = '';
+        els.planFormTitle.textContent = '新增学习计划';
+        els.savePlanBtn.textContent = '保存计划';
+        els.planStartDate.value = state.selectedPlanDate;
+        els.planEndDate.value = state.selectedPlanDate;
+        els.planStatus.value = '未完成';
+      }
+
+      function resetRecordForm() {
+        els.recordForm.reset();
+        els.recordId.value = '';
+        els.recordFormTitle.textContent = '新增学习记录';
+        els.saveRecordBtn.textContent = '保存记录';
+        els.recordDate.value = state.selectedRecordDate;
+      }
+
+      function editPlan(id) {
+        const item = state.plans.find(p => p.id === id);
+        if (!item) return;
+        els.planId.value = item.id;
+        els.planSubject.value = item.subject;
+        els.planTitle.value = item.title;
+        els.planType.value = item.type;
+        els.planStartDate.value = item.startDate;
+        els.planEndDate.value = item.endDate;
+        els.planPriority.value = item.priority;
+        els.planRemark.value = item.remark || '';
+        els.planStatus.value = item.status;
+        els.planFormTitle.textContent = '编辑学习计划';
+        els.savePlanBtn.textContent = '更新计划';
+        document.getElementById('plansPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function editRecord(id) {
+        const item = state.records.find(r => r.id === id);
+        if (!item) return;
+        els.recordId.value = item.id;
+        els.recordDate.value = item.date;
+        els.recordSubject.value = item.subject;
+        els.recordContent.value = item.content;
+        els.recordDuration.value = item.duration;
+        els.recordCompletion.value = item.completion;
+        els.recordProblem.value = item.problem || '';
+        els.recordTomorrow.value = item.tomorrow || '';
+        els.recordFormTitle.textContent = '编辑学习记录';
+        els.saveRecordBtn.textContent = '更新记录';
+        document.getElementById('recordsPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      async function deletePlan(id) {
+        if (!confirm('确定要从云端删除这条计划吗？')) return;
+        const { error } = await supabase.from('plans').delete().eq('id', id);
+        if (error) { alert('删除失败: ' + error.message); return; }
+        
+        state.plans = state.plans.filter(item => item.id !== id);
+        if (els.planId.value === id) resetPlanForm();
+        renderAll();
+      }
+
+      async function deleteRecord(id) {
+        if (!confirm('确定要从云端删除这条记录吗？')) return;
+        const { error } = await supabase.from('records').delete().eq('id', id);
+        if (error) { alert('删除失败: ' + error.message); return; }
+
+        state.records = state.records.filter(item => item.id !== id);
+        if (els.recordId.value === id) resetRecordForm();
+        renderAll();
+      }
+
+      async function togglePlanStatus(id) {
+        const item = state.plans.find(plan => plan.id === id);
+        if (!item) return;
+        const newStatus = item.status === '已完成' ? '未完成' : '已完成';
+        
+        const { error } = await supabase.from('plans').update({ status: newStatus }).eq('id', id);
+        if (error) { alert('更新状态失败: ' + error.message); return; }
+
+        item.status = newStatus;
+        renderAll();
+      }
+
+      function getFilteredPlans() {
+        const subject = els.planFilterSubject.value;
+        const status = els.planFilterStatus.value;
+        const sortMode = els.planSortMode.value;
+        const currentDate = state.selectedPlanDate;
+
+        const list = state.plans.filter(item => {
+          const inDateRange = item.startDate <= currentDate && item.endDate >= currentDate;
+          const subjectMatch = subject === '全部' || item.subject === subject;
+          const statusMatch = status === '全部' || item.status === status;
+          return inDateRange && subjectMatch && statusMatch;
+        });
+
+        list.sort((a, b) => {
+          const diff = new Date(a.endDate) - new Date(b.endDate);
+          return sortMode === 'asc' ? diff : -diff;
+        });
+        return list;
+      }
+
+      function getFilteredRecords() {
+        const subject = els.recordFilterSubject.value;
+        const sortMode = els.recordSortMode.value;
+        const currentDate = state.selectedRecordDate;
+
+        const list = state.records.filter(item => {
+          const dateMatch = item.date === currentDate;
+          const subjectMatch = subject === '全部' || item.subject === subject;
+          return dateMatch && subjectMatch;
+        });
+
+        list.sort((a, b) => {
+          const diff = new Date(a.date) - new Date(b.date);
+          return sortMode === 'asc' ? diff : -diff;
+        });
+        return list;
+      }
+
+      function renderPlans() {
+        const list = getFilteredPlans();
+        if (!list.length) {
+          els.plansList.innerHTML = `<div class="empty-state"><strong>${state.selectedPlanDate} 暂无计划</strong><div>请先选择日期后新增计划，或调整筛选条件。</div></div>`;
+          return;
+        }
+
+        els.plansList.innerHTML = list.map(item => {
+          const priorityClass = item.priority === '高' ? 'high' : item.priority === '中' ? 'medium' : 'low';
+          const statusClass = item.status === '已完成' ? 'done' : 'pending';
+          const completedClass = item.status === '已完成' ? 'completed' : '';
+
+          return `
+            <div class="block-item ${completedClass}">
+              <div class="item-head">
+                <div class="item-head-left">
+                  <span class="badge subject">${escapeHTML(item.subject)}</span>
+                  <div class="item-title">${escapeHTML(item.title)}</div>
+                </div>
+                <div class="item-date">${escapeHTML(item.endDate)}</div>
+              </div>
+              <div class="kv-list">
+                <div class="kv-row">
+                  <div class="k">类型：</div>
+                  <div class="v">
+                    <span class="badge type">${escapeHTML(item.type)}</span>
+                    <span class="badge ${priorityClass}" style="margin-left:8px;">${escapeHTML(item.priority)}</span>
+                    <span class="badge ${statusClass}" style="margin-left:8px;">${escapeHTML(item.status)}</span>
+                  </div>
+                </div>
+                <div class="kv-row"><div class="k">日期：</div><div class="v">${escapeHTML(item.startDate)} ～ ${escapeHTML(item.endDate)}</div></div>
+                <div class="kv-row"><div class="k">备注：</div><div class="v">${item.remark ? escapeHTML(item.remark) : '暂无备注'}</div></div>
+              </div>
+              <div class="item-actions">
+                <button class="mini-btn success" data-action="toggle-plan" data-id="${item.id}">${item.status === '已完成' ? '标记未完成' : '标记已完成'}</button>
+                <button class="mini-btn" data-action="edit-plan" data-id="${item.id}">编辑</button>
+                <button class="mini-btn warn" data-action="delete-plan" data-id="${item.id}">删除</button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      function renderRecords() {
+        const list = getFilteredRecords();
+        if (!list.length) {
+          els.recordsList.innerHTML = `<div class="empty-state"><strong>${state.selectedRecordDate} 暂无记录</strong><div>请先点击日期，再添加当天学习记录。</div></div>`;
+          return;
+        }
+
+        els.recordsList.innerHTML = list.map(item => {
+          const statusClass = item.completion === '已完成' ? 'done' : item.completion === '部分完成' ? 'partial' : 'pending';
+          const problemDanger = item.problem ? 'danger-text' : '';
+
+          return `
+            <div class="block-item record">
+              <div class="item-head">
+                <div class="item-head-left"><span class="badge subject">${escapeHTML(item.subject)}</span></div>
+                <div class="item-date">${escapeHTML(item.date)}</div>
+              </div>
+              <div class="kv-list">
+                <div class="kv-row"><div class="k">时长：</div><div class="v">${escapeHTML(formatDurationLabel(item.duration))}</div></div>
+                <div class="kv-row"><div class="k">状态：</div><div class="v"><span class="badge ${statusClass}">${escapeHTML(item.completion)}</span></div></div>
+                <div class="kv-row"><div class="k">内容：</div><div class="v">${escapeHTML(item.content)}</div></div>
+                <div class="kv-row"><div class="k">问题：</div><div class="v ${problemDanger}">${item.problem ? escapeHTML(item.problem) : '暂无'}</div></div>
+                <div class="kv-row"><div class="k">明日：</div><div class="v">${item.tomorrow ? escapeHTML(item.tomorrow) : '暂无'}</div></div>
+              </div>
+              <div class="item-actions">
+                <button class="mini-btn" data-action="edit-record" data-id="${item.id}">编辑</button>
+                <button class="mini-btn warn" data-action="delete-record" data-id="${item.id}">删除</button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      function renderStats() {
+        const today = getTodayStr();
+        const now = new Date();
+        const weekStart = getStartOfWeek(now);
+        const weekEnd = getEndOfWeek(now);
+
+        const todayHours = state.records.filter(item => item.date === today).reduce((sum, item) => sum + Number(item.duration || 0), 0);
+        const weekHours = state.records.filter(item => { const date = parseDate(item.date); return date >= weekStart && date <= weekEnd; }).reduce((sum, item) => sum + Number(item.duration || 0), 0);
+        const completedCount = state.plans.filter(item => item.status === '已完成').length;
+
+        els.todayStudyTime.textContent = formatHours(todayHours);
+        els.weekStudyTime.textContent = formatHours(weekHours);
+        els.completedPlanCount.textContent = String(completedCount);
+        els.planRatio.textContent = `${completedCount} / ${state.plans.length}`;
+
+        els.subjectSummary.innerHTML = SUBJECTS.map(subject => {
+          const hours = state.records.filter(item => item.subject === subject).reduce((sum, item) => sum + Number(item.duration || 0), 0);
+          return `<span class="subject-chip">${escapeHTML(subject)}：${Math.round(hours * 10) / 10}h</span>`;
+        }).join('');
+      }
+
+      function renderDateSelectors() {
+        renderDateStrip(els.planDateStrip, state.selectedPlanDate, 'plan');
+        renderDateStrip(els.recordDateStrip, state.selectedRecordDate, 'record');
+        updateSelectedDateLabels();
+      }
+
+      function renderAll() {
+        renderDateSelectors();
+        renderPlans();
+        renderRecords();
+        renderStats();
+      }
+
+      function bindNav() {
+        els.navBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            els.navBtns.forEach(item => item.classList.remove('active'));
+            els.panels.forEach(panel => panel.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(btn.dataset.panel).classList.add('active');
+          });
+        });
+      }
+
+      function bindForms() {
+        els.planForm.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          const data = collectPlanFormData();
+          if (!validatePlanForm(data)) return;
+
+          els.savePlanBtn.disabled = true;
+          els.savePlanBtn.textContent = '正在保存...';
+
+          const { error } = await supabase.from('plans').upsert([data]);
+          
+          els.savePlanBtn.disabled = false;
+          
+          if (error) {
+            alert('云端保存失败: ' + error.message);
+            els.savePlanBtn.textContent = '保存计划';
+            return;
+          }
+
+          const index = state.plans.findIndex(item => item.id === data.id);
+          if (index > -1) state.plans[index] = data; else state.plans.push(data);
+
+          state.selectedPlanDate = data.startDate;
+          renderAll();
+          resetPlanForm();
+        });
+
+        els.recordForm.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          const data = collectRecordFormData();
+          if (!validateRecordForm(data)) return;
+
+          els.saveRecordBtn.disabled = true;
+          els.saveRecordBtn.textContent = '正在保存...';
+
+          const { error } = await supabase.from('records').upsert([data]);
+          
+          els.saveRecordBtn.disabled = false;
+
+          if (error) {
+            alert('云端保存失败: ' + error.message);
+            els.saveRecordBtn.textContent = '保存记录';
+            return;
+          }
+
+          const index = state.records.findIndex(item => item.id === data.id);
+          if (index > -1) state.records[index] = data; else state.records.push(data);
+
+          state.selectedRecordDate = data.date;
+          renderAll();
+          resetRecordForm();
+        });
+
+        els.resetPlanBtn.addEventListener('click', resetPlanForm);
+        els.resetRecordBtn.addEventListener('click', resetRecordForm);
+      }
+
+      function bindFilters() {
+        [els.planFilterSubject, els.planFilterStatus, els.planSortMode].forEach(el => el.addEventListener('change', renderPlans));
+        [els.recordFilterSubject, els.recordSortMode].forEach(el => el.addEventListener('change', renderRecords));
+      }
+
+      function bindDelegation() {
+        els.planDateStrip.addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-date-type="plan"]');
+          if (!btn) return;
+          state.selectedPlanDate = btn.dataset.dateValue;
+          resetPlanForm();
+          renderAll();
+        });
+
+        els.recordDateStrip.addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-date-type="record"]');
+          if (!btn) return;
+          state.selectedRecordDate = btn.dataset.dateValue;
+          resetRecordForm();
+          renderAll();
+        });
+
+        els.plansList.addEventListener('click', function (e) {
+          const actionEl = e.target.closest('[data-action]');
+          if (!actionEl) return;
+          const { action, id } = actionEl.dataset;
+          if (action === 'toggle-plan') togglePlanStatus(id);
+          if (action === 'edit-plan') editPlan(id);
+          if (action === 'delete-plan') deletePlan(id);
+        });
+
+        els.recordsList.addEventListener('click', function (e) {
+          const actionEl = e.target.closest('[data-action]');
+          if (!actionEl) return;
+          const { action, id } = actionEl.dataset;
+          if (action === 'edit-record') editRecord(id);
+          if (action === 'delete-record') deleteRecord(id);
+        });
+      }
+
+      function initDefaultValues() {
+        els.planStartDate.value = state.selectedPlanDate;
+        els.planEndDate.value = state.selectedPlanDate;
+        els.planStatus.value = '未完成';
+        els.recordDate.value = state.selectedRecordDate;
+      }
+
+      async function init() {
+        populateStaticOptions();
+        bindNav();
+        bindForms();
+        bindFilters();
+        bindDelegation();
+
+        await loadStateFromCloud();
+        
+        initDefaultValues();
+        renderAll();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
